@@ -156,6 +156,17 @@ frappe.ui.form.on("Branch Settlement", {
                     fieldname: "outstanding_amt_less_than",
                     label: __("Less Than Amount"),
                 },
+                {
+                    fieldtype: "Section Break",
+                    fieldname: "sec_opening",
+                },
+                {
+                    fieldtype: "Check",
+                    fieldname: "include_opening",
+                    label: __("Include Opening Balances"),
+                    default: 1,
+                    description: __("Unpaid opening balances of the sub branches. Posting From Date is not applied to them."),
+                },
             ],
             primary_action_label: __("Get Invoices"),
             primary_action: function (filters) {
@@ -169,15 +180,18 @@ frappe.ui.form.on("Branch Settlement", {
                         posting_date:                   frm.doc.posting_date,
                         from_posting_date:              filters.from_posting_date || null,
                         to_posting_date:                filters.to_posting_date   || frm.doc.posting_date,
+                        from_due_date:                  filters.from_due_date || null,
+                        to_due_date:                    filters.to_due_date   || null,
                         outstanding_amt_greater_than:   filters.outstanding_amt_greater_than || 0,
                         outstanding_amt_less_than:      filters.outstanding_amt_less_than    || null,
+                        include_opening:                filters.include_opening ? 1 : 0,
                     },
                     freeze: true,
                     freeze_message: __("Fetching outstanding invoices for all sub branches…"),
                     callback: function (r) {
                         if (!r.message || r.message.length === 0) {
                             frappe.msgprint(
-                                __("No outstanding invoices found for any Sub Branch under the selected Head Branch.")
+                                __("No outstanding invoices or opening balances found for any Sub Branch under the selected Head Branch.")
                             );
                             return;
                         }
@@ -189,8 +203,9 @@ frappe.ui.form.on("Branch Settlement", {
                             let row = frm.add_child("payment_references");
                             row.sub_branch            = inv.customer;
                             row.customer_name         = inv.customer_name;
-                            row.reference_doctype     = "Sales Invoice";
+                            row.reference_doctype     = inv.reference_doctype;
                             row.reference_name        = inv.name;
+                            row.account               = inv.account;
                             row.due_date              = inv.due_date;
                             row.bill_no               = inv.bill_no || "";
                             row.total_amount          = inv.grand_total;
@@ -203,7 +218,7 @@ frappe.ui.form.on("Branch Settlement", {
                         frm.set_value("received_amount", total);
 
                         frappe.show_alert({
-                            message: __("{0} invoice(s) fetched.", [r.message.length]),
+                            message: __("{0} outstanding document(s) fetched.", [r.message.length]),
                             indicator: "green",
                         });
                     },
@@ -229,5 +244,9 @@ function _sync_received_amount(frm) {
     (frm.doc.payment_references || []).forEach(function (row) {
         total += flt(row.allocated_amount);
     });
-    frm.set_value("received_amount", total);
+    // Set directly: set_value would trigger received_amount, which redistributes the
+    // total from the first row and overwrites the amounts entered by the user.
+    frm.doc.received_amount = total;
+    frm.refresh_field("received_amount");
+    frm.dirty();
 }
