@@ -4,3 +4,4 @@
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+branch_settlement.patches.remove_branch_settlement_reference_from_journals

@@ -96,6 +96,7 @@ class BranchSettlement(frappe.model.document.Document):
         je.posting_date = self.posting_date
         je.company      = self.company
         je.user_remark  = _("Branch Settlement: {0}").format(self.name)
+        je.custom_branch_settlement = self.name
 
         # Single Debit — Head Branch, total received amount.
         # No reference on purpose: the debit then stays open against this Journal Entry,
@@ -209,6 +210,8 @@ def get_outstanding_invoices(
        to these, because openings are dated before the period being settled.
     """
 
+    frappe.has_permission("Branch Settlement", "read", throw=True)
+
     sub_branches = frappe.get_all(
         "Customer",
         filters={"custom_head_branch": head_branch, "disabled": 0},
@@ -318,7 +321,8 @@ def get_outstanding_opening_entries(customers, company, upto_date):
         .on(customer.name == ple.party)
         .select(
             je.name,
-            ple.party.as_("customer"),
+            # ID as saved on the Customer: imported entries may differ in letter case
+            customer.name.as_("customer"),
             customer.customer_name,
             ple.account,
             ple.account_currency.as_("currency"),
@@ -338,13 +342,13 @@ def get_outstanding_opening_entries(customers, company, upto_date):
         )
         .groupby(
             je.name,
-            ple.party,
+            customer.name,
             customer.customer_name,
             ple.account,
             ple.account_currency,
             je.posting_date,
         )
-        .orderby(ple.party)
+        .orderby(customer.name)
         .orderby(je.posting_date)
         .orderby(je.name)
         .run(as_dict=True)
@@ -357,7 +361,7 @@ def get_outstanding_opening_entries(customers, company, upto_date):
 
     # Original opening amount, shown as Grand Total
     totals = {
-        (d.voucher_no, d.party, d.account): d.total
+        (d.voucher_no, d.party.casefold(), d.account): d.total
         for d in (
             frappe.qb.from_(ple)
             .select(
@@ -381,6 +385,6 @@ def get_outstanding_opening_entries(customers, company, upto_date):
     for d in entries:
         d.reference_doctype = "Journal Entry"
         d.due_date = d.posting_date
-        d.grand_total = totals.get((d.name, d.customer, d.account), d.outstanding_amount)
+        d.grand_total = totals.get((d.name, d.customer.casefold(), d.account), d.outstanding_amount)
 
     return entries

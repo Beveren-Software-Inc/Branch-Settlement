@@ -116,7 +116,7 @@
  "links": [
   {
    "link_doctype": "Journal Entry",
-   "link_fieldname": "reference_name"
+   "link_fieldname": "custom_branch_settlement"
   }
  ],
  "modified": "2026-12-28 10:00:00.000000",
