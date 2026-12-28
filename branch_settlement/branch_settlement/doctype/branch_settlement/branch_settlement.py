@@ -97,15 +97,16 @@ class BranchSettlement(frappe.model.document.Document):
         je.company      = self.company
         je.user_remark  = _("Branch Settlement: {0}").format(self.name)
 
-        # Single Debit — Head Branch, total received amount
+        # Single Debit — Head Branch, total received amount.
+        # No reference on purpose: the debit then stays open against this Journal Entry,
+        # so Payment Entry and Payment Reconciliation can match the head branch's payment
+        # to it. ERPNext cannot allocate payments to a "Branch Settlement" reference.
         je.append("accounts", {
             "account":                    head_branch_account,
             "party_type":                 "Customer",
             "party":                      self.head_branch,
             "debit_in_account_currency":  flt(self.received_amount),
             "credit_in_account_currency": 0,
-            "reference_type":             "Branch Settlement",
-            "reference_name":             self.name,
             "user_remark":                _("Branch Settlement: {0}").format(self.name),
         })
 
