@@ -261,8 +261,8 @@ fixtures = [
     {
         "doctype": "Custom Field",
         "filters": [
-            ["dt", "=", "Customer"],
-            ["fieldname","in",["custom_head_branch","custom_is_head_branch"]] 
+            ["dt", "in", ["Customer", "Journal Entry"]],
+            ["fieldname","in",["custom_head_branch","custom_is_head_branch","custom_branch_settlement"]] 
         ],
     },
 ]
